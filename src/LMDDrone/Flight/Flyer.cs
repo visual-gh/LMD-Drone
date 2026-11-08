@@ -47,7 +47,11 @@ internal sealed class Flyer
     private const float ReturnSeconds = 0.5f;
 
     /// <summary>Static's full stays this long after the game's camera is back: it answers on physics steps, and takes two to settle.</summary>
-    private const float StaticHeldSeconds = 0.05f;
+    private const float StaticHeldSeconds = 0.15f;
+    private const float StaticMostSeconds = 0.4f;
+
+    /// <summary>Metres a frame under which the game's camera has settled.</summary>
+    private const float CameraStill = 0.01f;
 
     /// <summary>Where the rider carries it, from the bike's origin, and how far above it the lift goes.</summary>
     private const float BackHeight = 1.45f;
@@ -76,6 +80,16 @@ internal sealed class Flyer
     /// <summary>A hit harder than this ends an Advanced flight.</summary>
     private const float CrashSpeed = 8f;
     private const float AdvancedBounce = 0.35f;
+
+    /// <summary>Slower than this into something, a contact doesn't tip the quad. A surface facing up this much is ground to stand on.</summary>
+    private const float KnockFrom = 1f;
+    private const float GroundFrom = 0.6f;
+
+    /// <summary>Ground friction per second, near idle and under power, and the speed under which a disarmed quad is still.</summary>
+    private const float IdleThrust = 0.25f;
+    private const float GripIdle = 12f;
+    private const float GripPowered = 1.5f;
+    private const float RestSpeed = 0.4f;
 
     /// <summary>On its back this close to the ground and still this long, an Advanced quad is put upright.</summary>
     private const float UpsideDownClearance = 0.5f;
@@ -112,6 +126,11 @@ internal sealed class Flyer
     private bool _bikeFree;
     private float _baseFov;
     private float _baseNear;
+    private Vector3 _basePosition;
+    private Quaternion _baseRotation;
+    private Vector3 _lastCameraAt;
+    private int _stillFrames;
+    private float _clearFrom = -1f;
     private Vector3 _position;
     private Vector3 _velocity;
     private Quaternion _view = Quaternion.identity;
@@ -247,6 +266,7 @@ internal sealed class Flyer
             GiveBack();
         }
 
+        OtherMods.PauseCamera(false);
         OtherMods.HoldFreestyler(false);
         Hud.HideGamePanels(false);
         _feed.Hide();
@@ -299,28 +319,52 @@ internal sealed class Flyer
         }
     }
 
+    /// <summary>
+    /// The static rises to full, the views change over behind it (the camera mods let go of the camera, then the drone takes
+    /// it), and only then does it clear: the game's own view never shows through between the two.
+    /// </summary>
     private void UpdateCuttingIn(bool paused)
     {
-        if (_handOverFrames > 0)
+        if (paused)
         {
-            _handOverFrames--;
-            if (_handOverFrames == 0)
+            return;
+        }
+
+        var full = CutSeconds * 0.5f;
+        if (!_taken)
+        {
+            _phaseTime = Mathf.Min(_phaseTime + Time.deltaTime, full);
+            if (_phaseTime < full)
+            {
+                return;
+            }
+
+            if (_handOverFrames < 0)
+            {
+                OtherMods.PauseCamera(true);
+                _handOverFrames = HandOverFrames;
+            }
+            else if (--_handOverFrames <= 0)
             {
                 Take();
             }
+
+            return;
         }
 
-        Advance(paused, CutSeconds, () =>
+        _phaseTime += Time.deltaTime;
+        if (_phaseTime >= CutSeconds)
         {
+            _phaseTime = 0f;
             _feed.Static(0f);
             FlyOnBoard();
             Phase = Phase.Flying;
-        });
+        }
     }
 
     private void UpdateFlying(bool paused)
     {
-        if (!Config.Enabled || !GameState.Riding)
+        if (!Config.Enabled || !GameState.Riding || OtherMods.HeadsetOn)
         {
             Land();
             return;
@@ -404,9 +448,24 @@ internal sealed class Flyer
     private void UpdateReturning()
     {
         _returnFrames++;
-        if (_phaseTime >= StaticHeldSeconds)
+
+        // Held at full until the game's camera has found its feet (it eases in from its own smoothed place), then it clears as it came in.
+        var cameraAt = _camera != null ? _camera.transform.position : Vector3.zero;
+        _stillFrames = (cameraAt - _lastCameraAt).sqrMagnitude < CameraStill * CameraStill ? _stillFrames + 1 : 0;
+        _lastCameraAt = cameraAt;
+        if (_clearFrom < 0f && ((_phaseTime >= StaticHeldSeconds && _stillFrames >= 3) || _phaseTime >= StaticMostSeconds))
+        {
+            _clearFrom = _phaseTime;
+        }
+
+        var clearing = _clearFrom < 0f ? 0f : (_phaseTime - _clearFrom) / (CutSeconds * 0.5f);
+        if (clearing >= 1f)
         {
             _feed.Hide();
+        }
+        else
+        {
+            _feed.Static(clearing <= 0f ? CutStaticPeak : Mathf.Sin((1f - clearing) * Mathf.PI * 0.5f) * CutStaticPeak);
         }
 
         if (!_bikeFree && _returnFrames >= ReturnFrames)
@@ -422,7 +481,7 @@ internal sealed class Flyer
         }
 
         _phaseTime += Time.deltaTime;
-        if (_bikeFree && _phaseTime >= ReturnSeconds)
+        if (_bikeFree && _phaseTime >= ReturnSeconds && clearing >= 1f)
         {
             _model.Show(false);
             _motors.Stop();
@@ -469,8 +528,7 @@ internal sealed class Flyer
 
     private void Lifted()
     {
-        OtherMods.PauseCamera(true);
-        _handOverFrames = HandOverFrames;
+        _handOverFrames = -1;
         Phase = Phase.CuttingIn;
     }
 
@@ -497,6 +555,9 @@ internal sealed class Flyer
         _phaseTime = 0f;
         _returnFrames = 0;
         _bikeFree = false;
+        _clearFrom = -1f;
+        _stillFrames = 0;
+        _lastCameraAt = _camera != null ? _camera.transform.position : Vector3.zero;
         Phase = Phase.Returning;
     }
 
@@ -530,11 +591,13 @@ internal sealed class Flyer
             else
             {
                 _model.Place(_position, _advanced.Attitude, ShadowScale);
+                _model.SpinShadow(_advanced.Armed ? Mathf.Max(0.2f, _advanced.Thrust) : _advanced.Thrust, dt);
             }
         }
         else
         {
             _model.Place(_position, Quaternion.Euler(0f, _simple.Yaw, 0f), ShadowScale);
+            _model.SpinShadow(1f, dt);
             _motors.Update(Mathf.Clamp01(0.3f + _velocity.magnitude / 40f), 0f, _velocity.magnitude, false, dt);
         }
 
@@ -602,12 +665,37 @@ internal sealed class Flyer
                     return;
                 }
 
-                _advanced.Knock(normal, hit);
+                // Resting contact isn't a knock: only a real hit tips it.
+                if (hit > KnockFrom)
+                {
+                    _advanced.Knock(normal, hit);
+                }
+
+                if (Collision.LastNormal.y > GroundFrom)
+                {
+                    Grip(Collision.LastNormal, dt);
+                }
             }
         }
 
         _position = _limits.Clamp(Collision.PushOut(_position));
         _view = advanced ? _advanced.View : _simple.View;
+    }
+
+    /// <summary>
+    /// On the ground the frame skids and stops, as a quad's feet do: with the motors near idle it grips, and once disarmed and slow it sits still,
+    /// settled on the surface. Without it, nothing held it: it slid down every slope and never landed.
+    /// </summary>
+    private void Grip(Vector3 ground, float dt)
+    {
+        var along = _velocity - ground * Vector3.Dot(_velocity, ground);
+        var grip = _advanced.Thrust < IdleThrust ? GripIdle : GripPowered;
+        _velocity -= along * FlightMaths.Lag(1f / grip, dt);
+        if (!_advanced.Armed && _velocity.sqrMagnitude < RestSpeed * RestSpeed)
+        {
+            _velocity = Vector3.zero;
+            _advanced.Settle(ground, dt);
+        }
     }
 
     private void Crash(float speed)
@@ -622,6 +710,8 @@ internal sealed class Flyer
     {
         _baseFov = _camera.fieldOfView;
         _baseNear = _camera.nearClipPlane;
+        _basePosition = _camera.transform.position;
+        _baseRotation = _camera.transform.rotation;
         _taken = true;
         HoldCamera();
         _camera.nearClipPlane = 0.03f;
@@ -637,6 +727,8 @@ internal sealed class Flyer
             _advanced.Begin(_view);
         }
 
+        // The static clears on the view the flight starts from: a levelled quad's, in Advanced, not the launch's look down, which it then snapped from.
+        _view = Config.FlightMode == FlightMode.Simple ? _simple.View : _advanced.View;
         ApplyLens();
         Place();
     }
@@ -658,8 +750,10 @@ internal sealed class Flyer
         _picture.End();
         if (_camera != null)
         {
+            // Back where the game left it: from the drone's place, its smoothing swooped down to the bike as the static cleared.
             _camera.fieldOfView = _baseFov;
             _camera.nearClipPlane = _baseNear;
+            _camera.transform.SetPositionAndRotation(_basePosition, _baseRotation);
         }
 
         if (_play != null)

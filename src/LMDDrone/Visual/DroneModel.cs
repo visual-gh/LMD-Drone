@@ -92,6 +92,19 @@ internal sealed class DroneModel
         }
     }
 
+    /// <summary>The props of the shadow: blades, turning as fast as the eye can follow. Faster, at the frame rate, they'd strobe or stand still.</summary>
+    public void SpinShadow(float thrust, float dt)
+    {
+        _spin = Mathf.Repeat(_spin + Mathf.Min(thrust * 6000f, ShadowSpin) * dt, 360f);
+        for (var i = 0; i < 4; i++)
+        {
+            _props[i].localRotation = Quaternion.Euler(0f, i % 2 == 0 ? _spin : -_spin, 0f);
+        }
+    }
+
+    /// <summary>Degrees a second: about 23 a frame at 60, which reads as a quick turn of a two-blade prop.</summary>
+    private const float ShadowSpin = 1400f;
+
     public void Build(Material template)
     {
         _root = new GameObject("LMDDrone_Model");
