@@ -27,6 +27,9 @@ internal sealed class DroneModel
     private readonly Transform[] _props = new Transform[4];
     private readonly MeshRenderer[] _blades = new MeshRenderer[4];
     private readonly MeshRenderer[] _discs = new MeshRenderer[4];
+    private readonly MeshRenderer[] _shadowDiscs = new MeshRenderer[4];
+    private bool _shadowOnly;
+    private bool _shadowFast;
     private readonly List<MeshRenderer> _bodyParts = new();
     private readonly List<MeshRenderer> _solids = new();
     private readonly List<MeshRenderer> _glows = new();
@@ -56,11 +59,22 @@ internal sealed class DroneModel
             glow.enabled = !only;
         }
 
-        // A blurred disc throws none, so the blades stand in for it in the shadow.
+        // A blurred disc throws none, so the blades stand in for it in the shadow, and past a speed the spokes.
+        _shadowOnly = only;
         for (var i = 0; i < 4; i++)
         {
             _discs[i].enabled = !only;
-            _blades[i].enabled = only;
+        }
+
+        ShowShadowState();
+    }
+
+    private void ShowShadowState()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            _blades[i].enabled = _shadowOnly && !_shadowFast;
+            _shadowDiscs[i].enabled = _shadowOnly && _shadowFast;
         }
     }
 
@@ -92,9 +106,24 @@ internal sealed class DroneModel
         }
     }
 
-    /// <summary>The props of the shadow: blades, turning as fast as the eye can follow. Faster, at the frame rate, they'd strobe or stand still.</summary>
+    /// <summary>
+    /// The props of the shadow: blades, turning as fast as the eye can follow, faster and they'd strobe or stand still. Past that, a pale disc, as a
+    /// real prop's shadow is: nothing turns then.
+    /// </summary>
     public void SpinShadow(float thrust, float dt)
     {
+        var fast = ShadowFast(_shadowFast, thrust);
+        if (fast != _shadowFast)
+        {
+            _shadowFast = fast;
+            ShowShadowState();
+        }
+
+        if (fast)
+        {
+            return;
+        }
+
         _spin = Mathf.Repeat(_spin + Mathf.Min(thrust * 6000f, ShadowSpin) * dt, 360f);
         for (var i = 0; i < 4; i++)
         {
@@ -102,8 +131,22 @@ internal sealed class DroneModel
         }
     }
 
+    /// <summary>Whether the shadow shows the disc: from <see cref="ShadowDiscFrom"/> up, back to blades only under <see cref="ShadowDiscTo"/>, so hover can't flicker on the line.</summary>
+    public static bool ShadowFast(bool was, float thrust) => was ? thrust > ShadowDiscTo : thrust >= ShadowDiscFrom;
+
     /// <summary>Degrees a second: about 23 a frame at 60, which reads as a quick turn of a two-blade prop.</summary>
     private const float ShadowSpin = 1400f;
+
+    /// <summary>Thrust past which the shadow is the disc, and under which it's blades again. Advanced hovers at 0.2: blades, turning.</summary>
+    private const float ShadowDiscFrom = 0.3f;
+    private const float ShadowDiscTo = 0.25f;
+
+    /// <summary>
+    /// Thin spokes over the prop's circle, about a third of its area. A shadow map is all or nothing, so a paler shadow is one with holes: the sun's soft
+    /// filter blurs the spokes into a light disc. Solid, so it needs no shader of its own.
+    /// </summary>
+    private const int ShadowSpokes = 8;
+    private const float ShadowSpokeWidth = 0.004f;
 
     public void Build(Material template)
     {
@@ -111,6 +154,8 @@ internal sealed class DroneModel
         UnityEngine.Object.DontDestroyOnLoad(_root);
 
         Part("frame", Mesher.Box(new Vector3(0.05f, 0.012f, 0.11f)), Vector3.zero, Frame, template);
+        var spokes = Mesher.Spokes(PropRadius, ShadowSpokes, ShadowSpokeWidth, 0.002f);
+        var spokeMaterial = Tint(template, PropSolid);
         for (var i = 0; i < 4; i++)
         {
             var x = i < 2 ? 1f : -1f;
@@ -127,6 +172,16 @@ internal sealed class DroneModel
             _solids.Add(_blades[i]);
             _discs[i] = Disc(hub, template);
             _discs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Not on the turning hub: in the disc state nothing turns.
+            var shadowDisc = new GameObject("shadow disc");
+            shadowDisc.transform.SetParent(_root.transform, false);
+            shadowDisc.transform.localPosition = hub.localPosition;
+            shadowDisc.AddComponent<MeshFilter>().sharedMesh = spokes;
+            _shadowDiscs[i] = shadowDisc.AddComponent<MeshRenderer>();
+            _shadowDiscs[i].sharedMaterial = spokeMaterial;
+            _shadowDiscs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            _shadowDiscs[i].enabled = false;
         }
 
         Part("body", Mesher.Box(new Vector3(0.042f, 0.032f, 0.09f)), Vector3.up * 0.024f, Body, template);
@@ -209,6 +264,14 @@ internal sealed class DroneModel
     {
         public static Mesh Box(Vector3 size)
         {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            AddBox(size, Quaternion.identity, vertices, triangles);
+            return Finish(vertices, triangles);
+        }
+
+        private static void AddBox(Vector3 size, Quaternion turn, List<Vector3> vertices, List<int> triangles)
+        {
             var h = size * 0.5f;
             var corners = new[]
             {
@@ -220,20 +283,16 @@ internal sealed class DroneModel
                 new[] { 0, 3, 2, 1 }, new[] { 5, 6, 7, 4 }, new[] { 4, 7, 3, 0 },
                 new[] { 1, 2, 6, 5 }, new[] { 3, 7, 6, 2 }, new[] { 4, 0, 1, 5 },
             };
-            var vertices = new List<Vector3>();
-            var triangles = new List<int>();
             foreach (var face in faces)
             {
                 var start = vertices.Count;
                 foreach (var corner in face)
                 {
-                    vertices.Add(corners[corner]);
+                    vertices.Add(turn * corners[corner]);
                 }
 
                 triangles.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
             }
-
-            return Finish(vertices, triangles);
         }
 
         public static Mesh Cylinder(float radius, float height, int sides)
@@ -254,6 +313,19 @@ internal sealed class DroneModel
                 start = vertices.Count;
                 vertices.AddRange(new[] { -Vector3.up * top, a - Vector3.up * top, b - Vector3.up * top });
                 triangles.AddRange(new[] { start, start + 1, start + 2 });
+            }
+
+            return Finish(vertices, triangles);
+        }
+
+        /// <summary>Thin bars through the middle, evenly turned: a star of 2 * count spokes, one mesh.</summary>
+        public static Mesh Spokes(float radius, int count, float width, float height)
+        {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            for (var k = 0; k < count; k++)
+            {
+                AddBox(new Vector3(radius * 2f, height, width), Quaternion.Euler(0f, k * 180f / count, 0f), vertices, triangles);
             }
 
             return Finish(vertices, triangles);

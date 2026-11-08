@@ -51,6 +51,9 @@ internal sealed class Feed
         if (_osd != null && _osd.activeSelf != on)
         {
             _osd.SetActive(on);
+
+            // Text laid out while hidden has no size: measured again once it shows.
+            _bikeShown = null;
         }
     }
 
@@ -58,9 +61,35 @@ internal sealed class Feed
     public void Readout(FlightMode mode, float height, float speed, float bikeDistance, float bikeAngle)
     {
         _left.text = (mode == FlightMode.Simple ? "SIMPLE" : "ADVANCED") + "\n" + height.ToString("+0;-0;0") + " m\n" + (speed * 3.6f).ToString("0") + " km/h";
-        _bikeText.text = bikeDistance.ToString("0") + " m";
+        var distance = bikeDistance.ToString("0") + " m";
+        if (distance != _bikeShown)
+        {
+            _bikeShown = distance;
+            _bikeText.text = distance;
+            CentrePointer();
+        }
+
         _pointer.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -bikeAngle);
     }
+
+    /// <summary>
+    /// Under the middle of the distance as drawn: the text is right-aligned, so its middle moves with the number of digits ("8 m" against "1240 m"),
+    /// and a pointer at a fixed place sat left of the short ones.
+    /// </summary>
+    private void CentrePointer()
+    {
+        _bikeText.ForceMeshUpdate(false, false);
+        var bounds = _bikeText.textBounds;
+        var at = _bikeText.rectTransform.anchoredPosition;
+        _pointer.rectTransform.anchoredPosition = new Vector2(at.x + bounds.center.x, at.y + bounds.min.y - PointerGap - PointerTall / 2f);
+    }
+
+    private string _bikeShown;
+
+    /// <summary>The pointer's size and its gap under the text's baseline, in the readout's 1080p units.</summary>
+    private const int PointerWide = 20;
+    private const int PointerTall = 30;
+    private const float PointerGap = 10f;
 
     public void Build()
     {
@@ -98,6 +127,7 @@ internal sealed class Feed
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = new Vector2(-84f, -120f);
         rect.sizeDelta = new Vector2(32f, 32f);
+        _bikeShown = null;
         _osd.SetActive(false);
     }
 
@@ -168,15 +198,15 @@ internal sealed class Feed
     private static Texture2D TriangleTexture()
     {
         const int Size = 32;
-        const int Tall = 24;
+        const int Tall = PointerTall;
         // Clamped: repeating, the smoothing at the tip's edge reads the wide row at the far side of the texture, which shows as a line across the top.
         var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         var bottom = (Size - Tall) / 2;
         for (var y = 0; y < Size; y++)
         {
-            // A clean stair: a 2 pixel tip, then one more each side for every 2 rows down.
+            // A clean stair, taller than wide so it reads as a direction: a 2 pixel tip, then one more each side for every 3 rows down, 20 wide at the base.
             var fromTop = bottom + Tall - 1 - y;
-            var half = fromTop >= 0 && fromTop < Tall ? 1 + fromTop / 2 : 0;
+            var half = fromTop >= 0 && fromTop < Tall ? Mathf.Min(1 + fromTop / 3, PointerWide / 2) : 0;
             for (var x = 0; x < Size; x++)
             {
                 var inside = x >= Size / 2 - half && x < Size / 2 + half;

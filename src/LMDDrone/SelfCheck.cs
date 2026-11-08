@@ -34,6 +34,9 @@ internal static class SelfCheck
 
         // Throttle.
         Check("centre is hover", Mathf.Approximately(FlightMaths.Throttle(0f, 0.2f, true), 0.2f));
+        Check("prop shadow: blades turning at hover", !Visual.DroneModel.ShadowFast(false, 0.2f));
+        Check("prop shadow: a disc at speed, and in Simple", Visual.DroneModel.ShadowFast(false, 0.5f) && Visual.DroneModel.ShadowFast(false, 1f));
+        Check("prop shadow: no flicker on the line", Visual.DroneModel.ShadowFast(true, 0.27f) && !Visual.DroneModel.ShadowFast(false, 0.27f));
         Check("up is full", Mathf.Approximately(FlightMaths.Throttle(1f, 0.2f, true), 1f));
         Check("down is none", FlightMaths.Throttle(-1f, 0.2f, true) == 0f);
         Check("a radio's centre is half", Mathf.Approximately(FlightMaths.Throttle(0f, 0.2f, false), 0.5f));
