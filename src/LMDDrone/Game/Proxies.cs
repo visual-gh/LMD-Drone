@@ -37,7 +37,12 @@ internal static class Proxies
     }
 
     private static readonly HashSet<Vector3Int> Spots = new();
-    private static readonly HashSet<IntPtr> Seen = new();
+
+    /// <summary>
+    /// Where each filter was when last looked at. The game pools its trees (Graterhorn's pines are pooled clones): a copy waits somewhere, then
+    /// moves to its place as the camera comes near. A filter seen in one spot is looked at again in another.
+    /// </summary>
+    private static readonly Dictionary<IntPtr, Vector3Int> Seen = new();
     private static readonly List<MeshFilter> Todo = new();
     private static readonly List<Proxy> Standing = new();
     private static readonly Dictionary<Vector3Int, (MeshFilter filter, int score)> Best = new();
@@ -131,9 +136,9 @@ internal static class Proxies
             return;
         }
 
-        // Only what's active in the hierarchy comes back from this one.
+        // Only what's active in the hierarchy comes back from this one. A pooled tree moving changes nothing in the count, so a flight always looks.
         var filters = UnityEngine.Object.FindObjectsOfType<MeshFilter>();
-        if (filters.Count != _seenFilters)
+        if (filters.Count != _seenFilters || Standing.Count > 0)
         {
             _seenFilters = filters.Count;
             _scan = filters;
@@ -153,9 +158,16 @@ internal static class Proxies
         while (_scanned < _scan.Count && Time.realtimeSinceStartup < until)
         {
             var filter = _scan[_scanned++];
-            if (filter != null && Seen.Add(filter.Pointer))
+            if (filter == null)
             {
-                Consider(filter);
+                continue;
+            }
+
+            var spot = Vector3Int.RoundToInt(filter.transform.position * 5f);
+            if (!Seen.TryGetValue(filter.Pointer, out var seenAt) || seenAt != spot)
+            {
+                Seen[filter.Pointer] = spot;
+                Consider(filter, spot);
             }
         }
 
@@ -172,7 +184,7 @@ internal static class Proxies
         }
     }
 
-    private static void Consider(MeshFilter filter)
+    private static void Consider(MeshFilter filter, Vector3Int spot)
     {
         var layer = filter.gameObject.layer;
         if ((layer != _ground && layer != _obstacle && layer != _other) || filter.sharedMesh == null || !filter.sharedMesh.isReadable || filter.name == "terrain_chunk")
@@ -180,7 +192,6 @@ internal static class Proxies
             return;
         }
 
-        var spot = Vector3Int.RoundToInt(filter.transform.position * 5f);
         if (Spots.Contains(spot))
         {
             return;
@@ -255,6 +266,12 @@ internal static class Proxies
             if (proxy.Source != null)
             {
                 Seen.Remove(proxy.Source.Pointer);
+            }
+
+            // Its LOD siblings were set aside for it at that spot: they get their look again too.
+            foreach (var sibling in Seen.Where(s => s.Value == proxy.Spot).Select(s => s.Key).ToList())
+            {
+                Seen.Remove(sibling);
             }
 
             Standing[_checked] = Standing[^1];
