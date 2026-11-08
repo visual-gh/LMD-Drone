@@ -73,10 +73,17 @@ internal static class Collision
         return false;
     }
 
+    /// <summary>Slower than this into something, nothing bounces: resting on the ground, gravity alone would make it hop every step.</summary>
+    private const float BounceFrom = 1f;
+
+    /// <summary>The surface of the hardest hit of the last <see cref="Move"/>.</summary>
+    public static Vector3 LastNormal { get; private set; }
+
     /// <summary>Moves the sphere along the velocity for this step. Returns the speed into the hardest thing it hit, 0 for none. The velocity loses what went into it, plus the bounce.</summary>
     public static float Move(ref Vector3 position, ref Vector3 velocity, float dt, float bounce)
     {
         var hardest = 0f;
+        LastNormal = Vector3.zero;
         var left = velocity * dt;
         for (var i = 0; i < MostSlides && left.sqrMagnitude > 1e-8f; i++)
         {
@@ -92,8 +99,13 @@ internal static class Collision
             var into = -Vector3.Dot(velocity, normal);
             if (into > 0f)
             {
-                hardest = Mathf.Max(hardest, into);
-                velocity += normal * (into * (1f + bounce));
+                if (into >= hardest)
+                {
+                    hardest = into;
+                    LastNormal = normal;
+                }
+
+                velocity += normal * (into * (1f + (into < BounceFrom ? 0f : bounce)));
             }
 
             left -= direction * travel;

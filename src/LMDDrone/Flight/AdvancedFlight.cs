@@ -121,6 +121,14 @@ internal sealed class AdvancedFlight
         }
     }
 
+    /// <summary>Disarmed on the ground: it sits down on its feet along the surface, keeping its heading.</summary>
+    public void Settle(Vector3 ground, float dt)
+    {
+        _rate = Vector3.zero;
+        var target = Quaternion.FromToRotation(Attitude * Vector3.up, ground) * Attitude;
+        Attitude = Quaternion.Slerp(Attitude, target, FlightMaths.Lag(0.1f, dt));
+    }
+
     /// <summary>What a hit does to its attitude: a knock, in proportion.</summary>
     public void Knock(Vector3 normal, float speed)
     {
