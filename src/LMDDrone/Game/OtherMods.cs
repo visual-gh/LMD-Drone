@@ -14,10 +14,11 @@ internal static class OtherMods
     private static MethodInfo _altCameraResume;
     private static PropertyInfo _altCameraSuspended;
     private static PropertyInfo _freestylerSetAside;
+    private static PropertyInfo _vrHeadsetOn;
     private static bool _resolved;
     private static bool _pausedByUs;
 
-    /// <summary>Something else has put Alt Camera aside: that's LMD VR with the headset on.</summary>
+    /// <summary>LMD VR has the headset on (its own flag, or, from an older LMD VR, Alt Camera put aside by something else).</summary>
     public static bool HeadsetOn
     {
         get
@@ -25,6 +26,11 @@ internal static class OtherMods
             Resolve();
             try
             {
+                if (_vrHeadsetOn != null)
+                {
+                    return (bool)_vrHeadsetOn.GetValue(null);
+                }
+
                 return !_pausedByUs && _altCameraSuspended != null && (bool)_altCameraSuspended.GetValue(_altCameraState);
             }
             catch
@@ -48,12 +54,23 @@ internal static class OtherMods
         }
     }
 
+    /// <summary>Sets Alt Camera aside or gives it back, once each way; never gives it back while LMD VR holds it.</summary>
     public static void PauseCamera(bool pause)
     {
         Resolve();
+        if (pause == _pausedByUs)
+        {
+            return;
+        }
+
         _pausedByUs = pause;
         try
         {
+            if (!pause && _vrHeadsetOn != null && (bool)_vrHeadsetOn.GetValue(null))
+            {
+                return;
+            }
+
             (pause ? _altCameraSuspend : _altCameraResume)?.Invoke(_altCameraState, null);
         }
         catch (Exception e)
@@ -84,6 +101,9 @@ internal static class OtherMods
                     Mod.Log.Warning("Found LMD Alt Camera, but it can't be set aside.");
                 }
             }
+
+            var vr = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD VR");
+            _vrHeadsetOn = vr?.GetType().GetProperty("HeadsetOn", BindingFlags.Static | BindingFlags.Public);
 
             var freestyler = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD Freestyler");
             if (freestyler != null)
