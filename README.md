@@ -52,7 +52,7 @@ The drone is only available when the bike is stopped on the ground, and during a
 | Pitch | Right stick ↑ ↓ | Left stick ↑ ↓ | W / S |
 | Roll | Right stick ← → | Left stick ← → | A / D |
 
-L2 and R2 do nothing in Advanced, as on a real quad. A quad left on its back on the ground rights itself after a moment.
+L2 and R2 do nothing in Advanced, as on a real quad. To land, hold the throttle all the way down on the ground: the motors stop, and push it above centre to take off again. A quad left on its back on the ground rights itself after a moment.
 
 Gamepads are read through XInput: Xbox pads, or others through Steam Input.
 
@@ -96,6 +96,7 @@ Settings are in `UserData\LMDDrone.cfg`, where each one is explained. F11 reload
 
 - Grass, flowers and bushes don't stop it. Trees and rocks do.
 - It casts a shadow if the game's shadows are on.
+- With LMD VR, it stays on the ground while the headset is on.
 - The model and the motor sound are made by the mod: the game has none.
 - Problems: the log is `MelonLoader\Latest.log`, this mod's lines start with `[LMD_Drone]`.
 

@@ -8,7 +8,7 @@
     <AssemblyName>LMDDrone</AssemblyName>
     <RootNamespace>LMDDrone</RootNamespace>
     <!-- Keep in sync with Mod.Version. -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <DebugType>embedded</DebugType>
     <!-- The debug info names source files as /_/..., not by this PC's folders. -->
     <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
