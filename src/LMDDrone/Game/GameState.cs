@@ -16,9 +16,43 @@ internal static class GameState
     private const float RestLookGapMost = 64f;
 
     private static TrackHiddenLocation[] _restPlaces;
+    private static Collider[] _restAreas;
     private static float _lookForRestAt;
     private static float _restLookGap = RestLookGap;
     private static Transform _wrapper;
+    private static int _menuFrame = -1;
+    private static int _restFrame = -1;
+    private static bool _menuOpen;
+    private static bool _resting;
+
+    /// <summary>Once a frame: read several times a frame, and it walks the UI (with the rest places, 0.05-0.1 ms a frame per mod, measured).</summary>
+    public static bool MenuOpen
+    {
+        get
+        {
+            if (_menuFrame != Time.frameCount)
+            {
+                _menuFrame = Time.frameCount;
+                _menuOpen = MenuOpenNow;
+            }
+
+            return _menuOpen;
+        }
+    }
+
+    public static bool Resting
+    {
+        get
+        {
+            if (_restFrame != Time.frameCount)
+            {
+                _restFrame = Time.frameCount;
+                _resting = RestingNow;
+            }
+
+            return _resting;
+        }
+    }
 
     /// <summary>GameStateManager's state: 10 menu, 100 riding.</summary>
     public static bool Riding
@@ -37,7 +71,7 @@ internal static class GameState
     }
 
     /// <summary>A screen other than the HUD is up: any active child of the UI's "Wrapper" that isn't one of those always there. A break's screen is the HUD of a break.</summary>
-    public static bool MenuOpen
+    private static bool MenuOpenNow
     {
         get
         {
@@ -70,17 +104,19 @@ internal static class GameState
     public static void NewBike()
     {
         _restPlaces = null;
+        _restAreas = null;
         _restLookGap = RestLookGap;
     }
 
     /// <summary>"Take a break" at a resting place: TrackHiddenLocation.field_Private_Boolean_0. The game has its own camera there.</summary>
-    public static bool Resting
+    private static bool RestingNow
     {
         get
         {
             if (_restPlaces == null || (_restPlaces.Length == 0 && Time.unscaledTime > _lookForRestAt) || _restPlaces.Any(r => r == null))
             {
                 _restPlaces = Resources.FindObjectsOfTypeAll<TrackHiddenLocation>().Where(r => r.gameObject.scene.IsValid()).ToArray();
+                _restAreas = null;
                 _lookForRestAt = Time.unscaledTime + _restLookGap;
                 _restLookGap = Mathf.Min(_restLookGap * 2f, RestLookGapMost);
             }
@@ -97,14 +133,13 @@ internal static class GameState
             return false;
         }
 
-        foreach (var place in _restPlaces.Where(p => p != null))
+        // Found once a level: looking them up each frame while stopped allocated every time.
+        _restAreas ??= _restPlaces.Where(p => p != null).SelectMany(p => p.GetComponentsInChildren<Collider>(true)).Where(c => c.isTrigger).ToArray();
+        foreach (var area in _restAreas)
         {
-            foreach (var area in place.GetComponentsInChildren<Collider>(true))
+            if (area != null && area.bounds.Contains(position))
             {
-                if (area.isTrigger && area.bounds.Contains(position))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 

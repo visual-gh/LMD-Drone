@@ -36,6 +36,41 @@ internal static class Gamepad
     [DllImport("xinput1_4.dll")]
     private static extern uint XInputGetState(uint userIndex, out XInputState state);
 
+    private static int _pads;
+    private static uint _probe;
+    private static float _nextProbe;
+
+    /// <summary>
+    /// XInputGetState on an empty slot costs ~0.05 ms (measured: four slots in each of five mods were a fifth of a 240 fps frame), so the pads that
+    /// answered are read every frame and the empty slots tried one at a time, one every 0.25 s: a pad plugged in shows up within a second.
+    /// </summary>
+    private static bool Read(uint slot, out XInputState state)
+    {
+        var bit = 1 << (int)slot;
+        var probe = false;
+        if (slot == _probe && UnityEngine.Time.unscaledTime >= _nextProbe)
+        {
+            probe = true;
+            _probe = (_probe + 1) & 3;
+            _nextProbe = UnityEngine.Time.unscaledTime + 0.25f;
+        }
+
+        if ((_pads & bit) == 0 && !probe)
+        {
+            state = default;
+            return false;
+        }
+
+        if (XInputGetState(slot, out state) == 0)
+        {
+            _pads |= bit;
+            return true;
+        }
+
+        _pads &= ~bit;
+        return false;
+    }
+
     /// <summary>-1..1 per axis (right and up positive), with a round dead zone.</summary>
     public static Vector2 LeftStick { get; private set; }
 
@@ -61,7 +96,7 @@ internal static class Gamepad
             {
                 for (uint i = 0; i < 4; i++)
                 {
-                    if (XInputGetState(i, out var state) == 0)
+                    if (Read(i, out var state))
                     {
                         _current |= state.Buttons;
                         leftTrigger = Math.Max(leftTrigger, state.LeftTrigger);

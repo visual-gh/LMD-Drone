@@ -19,6 +19,9 @@ internal static class Proxies
     /// <summary>Seconds between looks for what's newly spawned, while flying.</summary>
     private const float LookGap = 0.5f;
 
+    /// <summary>Proxies checked per frame: all of them every frame was 0.3 ms of a flight (measured); 32 a frame goes round a few hundred in a tenth of a second.</summary>
+    private const int ChecksPerFrame = 32;
+
     /// <summary>Smaller than this across, it's a pebble: fly through it.</summary>
     private const float SmallestSize = 0.8f;
 
@@ -245,7 +248,8 @@ internal static class Proxies
     /// <summary>A proxy goes when what it stands for has, and the spot and the filter are free to be looked at again.</summary>
     private static void Check(float until)
     {
-        while (Standing.Count > 0 && Time.realtimeSinceStartup < until)
+        var left = ChecksPerFrame;
+        while (Standing.Count > 0 && left-- > 0 && Time.realtimeSinceStartup < until)
         {
             _checked = _checked >= Standing.Count ? 0 : _checked;
             var proxy = Standing[_checked];
