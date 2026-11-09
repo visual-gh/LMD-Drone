@@ -36,10 +36,18 @@ internal sealed class CameraTilt
     }
 
     /// <summary>Back to where the mode starts it, eased.</summary>
-    public void Home() => Target = _home;
+    public void Home()
+    {
+        Target = _home;
+        Report();
+    }
+
+    /// <summary>The tilt as LMD Mod Menu's Show Values puts it, when on.</summary>
+    private void Report() => Game.OtherMods.ShowValue(FormattableString.Invariant($"Drone camera · Tilt {Target:0}°"));
 
     public void Step(float stick, float dt)
     {
+        var before = Mathf.Round(Target);
         if (stick == 0f)
         {
             _held = 0f;
@@ -59,6 +67,11 @@ internal sealed class CameraTilt
         }
 
         Target = Mathf.Clamp(Target, Lowest, Highest);
+        if (Mathf.Round(Target) != before)
+        {
+            Report();
+        }
+
         var next = Mathf.Lerp(Shown, Target, 1f - Mathf.Exp(-dt * Ease));
         Shown = Mathf.Abs(next - Target) < Landed ? Target : next;
     }

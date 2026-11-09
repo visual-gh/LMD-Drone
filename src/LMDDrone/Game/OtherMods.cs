@@ -15,6 +15,7 @@ internal static class OtherMods
     private static PropertyInfo _altCameraSuspended;
     private static PropertyInfo _freestylerSetAside;
     private static PropertyInfo _vrHeadsetOn;
+    private static MethodInfo _menuShow;
     private static bool _resolved;
     private static bool _pausedByUs;
 
@@ -37,6 +38,21 @@ internal static class OtherMods
             {
                 return false;
             }
+        }
+    }
+
+    /// <summary>A value as short text on screen, through LMD Mod Menu's Show Values (it draws only if the player turned that on).</summary>
+    public static void ShowValue(string text)
+    {
+        Resolve();
+        try
+        {
+            _menuShow?.Invoke(null, new object[] { text });
+        }
+        catch (Exception e)
+        {
+            _menuShow = null;
+            Mod.Log.Warning("LMD Mod Menu can't show values: " + e.GetBaseException().Message);
         }
     }
 
@@ -101,6 +117,9 @@ internal static class OtherMods
                     Mod.Log.Warning("Found LMD Alt Camera, but it can't be set aside.");
                 }
             }
+
+            var menu = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD Mod Menu");
+            _menuShow = menu?.GetType().GetMethod("Show", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
 
             var vr = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD VR");
             _vrHeadsetOn = vr?.GetType().GetProperty("HeadsetOn", BindingFlags.Static | BindingFlags.Public);
