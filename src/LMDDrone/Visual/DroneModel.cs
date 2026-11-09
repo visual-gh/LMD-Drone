@@ -21,7 +21,7 @@ internal sealed class DroneModel
     private static readonly Color Lens = new(0.05f, 0.05f, 0.07f);
     private static readonly Color Front = new(0.2f, 1f, 0.3f);
     private static readonly Color Rear = new(1f, 0.15f, 0.1f);
-    private static readonly Color DiscColor = new(0.6f, 0.45f, 0.35f, 0.1f);
+    private static readonly Color DiscColor = new(0.6f, 0.45f, 0.35f);
 
     private GameObject _root;
     private readonly Transform[] _props = new Transform[4];
@@ -29,7 +29,6 @@ internal sealed class DroneModel
     private readonly MeshRenderer[] _discs = new MeshRenderer[4];
     private readonly MeshRenderer[] _shadowDiscs = new MeshRenderer[4];
     private bool _shadowOnly;
-    private bool _shadowFast;
     private readonly List<MeshRenderer> _bodyParts = new();
     private readonly List<MeshRenderer> _solids = new();
     private readonly List<MeshRenderer> _glows = new();
@@ -59,23 +58,8 @@ internal sealed class DroneModel
             glow.enabled = !only;
         }
 
-        // A blurred disc throws none, so the blades stand in for it in the shadow, and past a speed the spokes.
         _shadowOnly = only;
-        for (var i = 0; i < 4; i++)
-        {
-            _discs[i].enabled = !only;
-        }
-
-        ShowShadowState();
-    }
-
-    private void ShowShadowState()
-    {
-        for (var i = 0; i < 4; i++)
-        {
-            _blades[i].enabled = _shadowOnly && !_shadowFast;
-            _shadowDiscs[i].enabled = _shadowOnly && _shadowFast;
-        }
+        ShowProps();
     }
 
     /// <summary>Only the props show, for a camera mounted on the frame: the rest would fill the picture.</summary>
@@ -93,60 +77,89 @@ internal sealed class DroneModel
         _root.transform.localScale = Vector3.one * scale;
     }
 
-    /// <summary>Turns the props: blades up to a speed, then the disc a spinning prop is to the eye.</summary>
+    /// <summary>
+    /// The props by thrust, in one even change with no switch point: off, still blades; hover, blades turning as fast as the eye can follow (faster they'd
+    /// strobe at 60 or 240 fps); from just past hover the blades thin away as a pale disc comes in, in a straight line with thrust; on to full blast the disc
+    /// gets denser. The same in the picture and in the shadow, where the disc is a dithered, lighter shadow.
+    /// </summary>
     public void Spin(float thrust, float dt)
     {
-        var fast = thrust > 0.04f;
-        _spin = Mathf.Repeat(_spin + thrust * 6000f * dt, 360f);
+        _thrust = thrust;
+        _spin = Mathf.Repeat(_spin + Mathf.Min(thrust * 6000f, TurnCap) * dt, 360f);
         for (var i = 0; i < 4; i++)
         {
             _props[i].localRotation = Quaternion.Euler(0f, i % 2 == 0 ? _spin : -_spin, 0f);
-            _blades[i].enabled = !fast;
-            _discs[i].enabled = fast;
         }
+
+        ShowProps();
     }
 
-    /// <summary>
-    /// The props of the shadow: blades, turning as fast as the eye can follow, faster and they'd strobe or stand still. Past that, a pale disc, as a
-    /// real prop's shadow is: nothing turns then.
-    /// </summary>
-    public void SpinShadow(float thrust, float dt)
+    private void ShowProps()
     {
-        var fast = ShadowFast(_shadowFast, thrust);
-        if (fast != _shadowFast)
-        {
-            _shadowFast = fast;
-            ShowShadowState();
-        }
-
-        if (fast)
+        if (_root == null)
         {
             return;
         }
 
-        _spin = Mathf.Repeat(_spin + Mathf.Min(thrust * 6000f, ShadowSpin) * dt, 360f);
+        var disc = DiscShare(_thrust);
+        var blast = BlastShare(_thrust);
+        var bladeWidth = 1f - disc;
+        _discMaterial.color = new Color(DiscColor.r, DiscColor.g, DiscColor.b, Mathf.Lerp(0f, DiscAlphaFast, disc) + (DiscAlphaBlast - DiscAlphaFast) * blast);
+        _discMaterial.SetColor("_TintColor", _discMaterial.color);
+        var cover = ShadowCover(disc, blast);
+        if (_shadowCutout)
+        {
+            // A texel keeps its shadow where its dither threshold is over the cutoff: the share of thresholds above it is the cover.
+            _shadowDiscMaterial.SetFloat("_Cutoff", Cutoff(cover));
+        }
+        else
+        {
+            _shadowDiscMaterial.color = new Color(0f, 0f, 0f, cover);
+        }
         for (var i = 0; i < 4; i++)
         {
-            _props[i].localRotation = Quaternion.Euler(0f, i % 2 == 0 ? _spin : -_spin, 0f);
+            _blades[i].enabled = bladeWidth > 0.01f;
+            _blades[i].transform.localScale = new Vector3(1f, 1f, Mathf.Max(0.01f, bladeWidth));
+            _discs[i].enabled = !_shadowOnly && disc > 0.01f;
+            _shadowDiscs[i].enabled = disc > 0.01f;
         }
     }
 
-    /// <summary>Whether the shadow shows the disc: from <see cref="ShadowDiscFrom"/> up, back to blades only under <see cref="ShadowDiscTo"/>, so hover can't flicker on the line.</summary>
-    public static bool ShadowFast(bool was, float thrust) => was ? thrust > ShadowDiscTo : thrust >= ShadowDiscFrom;
+    /// <summary>How far the disc has come in, and the blades gone: a straight line from hover (<see cref="DiscFrom"/>) to <see cref="DiscFull"/>.</summary>
+    public static float DiscShare(float thrust) => Mathf.InverseLerp(DiscFrom, DiscFull, thrust);
 
-    /// <summary>Degrees a second: about 23 a frame at 60, which reads as a quick turn of a two-blade prop.</summary>
-    private const float ShadowSpin = 1400f;
+    /// <summary>How far on from a whole disc to full blast, where the disc is densest.</summary>
+    public static float BlastShare(float thrust) => Mathf.InverseLerp(DiscFull, 1f, thrust);
 
-    /// <summary>Thrust past which the shadow is the disc, and under which it's blades again. Advanced hovers at 0.2: blades, turning.</summary>
-    private const float ShadowDiscFrom = 0.3f;
-    private const float ShadowDiscTo = 0.25f;
+    /// <summary>The share of the disc's area that throws shadow: none at hover, a light grey when whole, a little more at full blast.</summary>
+    public static float ShadowCover(float disc, float blast) => ShadowCoverWhole * disc + (ShadowCoverBlast - ShadowCoverWhole) * blast;
+
+    /// <summary>Degrees a second the blades show: about 23 a frame at 60, a quick turn of a two-blade prop.</summary>
+    private const float TurnCap = 1400f;
+
+    /// <summary>Hover is 0.2 (Advanced, and Simple standing still): blades, turning. Past it the blades give way to the disc over a wide range (Simple: 9 m/s).</summary>
+    private const float DiscFrom = 0.2f;
+    private const float DiscFull = 0.65f;
+
+    /// <summary>The picture's disc: faint when fast, denser at full blast.</summary>
+    private const float DiscAlphaFast = 0.12f;
+    private const float DiscAlphaBlast = 0.28f;
+
+    /// <summary>The shadow's disc: a fine dither of holes, which the soft shadow filter averages into a grey lighter than the frame's.</summary>
+    private const float ShadowCoverWhole = 0.25f;
+    private const float ShadowCoverBlast = 0.45f;
 
     /// <summary>
-    /// Thin spokes over the prop's circle, about a third of its area. A shadow map is all or nothing, so a paler shadow is one with holes: the sun's soft
-    /// filter blurs the spokes into a light disc. Solid, so it needs no shader of its own.
+    /// The dither: 256 thresholds, each once, shuffled (an ordered pattern beat against the shadow map's texels into blotches), and its cells across a prop
+    /// disc, a few to a shadow texel, so the soft shadow filter averages them into an even grey.
     /// </summary>
-    private const int ShadowSpokes = 8;
-    private const float ShadowSpokeWidth = 0.004f;
+    private const int DitherSize = 16;
+    private const float DitherCellsAcross = 64f;
+
+    private float _thrust;
+    private Material _discMaterial;
+    private Material _shadowDiscMaterial;
+    private bool _shadowCutout;
 
     public void Build(Material template)
     {
@@ -154,8 +167,11 @@ internal sealed class DroneModel
         UnityEngine.Object.DontDestroyOnLoad(_root);
 
         Part("frame", Mesher.Box(new Vector3(0.05f, 0.012f, 0.11f)), Vector3.zero, Frame, template);
-        var spokes = Mesher.Spokes(PropRadius, ShadowSpokes, ShadowSpokeWidth, 0.002f);
-        var spokeMaterial = Tint(template, PropSolid);
+        var discMesh = Mesher.Cylinder(PropRadius, 0.001f, 16);
+        var shadowDiscMesh = Mesher.Disc(PropRadius, 16);
+        var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        _discMaterial = new Material(shader != null ? shader : Shader.Find("UI/Default"));
+        _shadowDiscMaterial = DitherShadow(out _shadowCutout);
         for (var i = 0; i < 4; i++)
         {
             var x = i < 2 ? 1f : -1f;
@@ -170,16 +186,14 @@ internal sealed class DroneModel
             _props[i] = hub;
             _blades[i] = Blade(hub, template);
             _solids.Add(_blades[i]);
-            _discs[i] = Disc(hub, template);
+            _discs[i] = Piece("disc", discMesh, hub, Vector3.zero, PropSolid, template);
+            _discs[i].sharedMaterial = _discMaterial;
             _discs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _discs[i].enabled = false;
 
-            // Not on the turning hub: in the disc state nothing turns.
-            var shadowDisc = new GameObject("shadow disc");
-            shadowDisc.transform.SetParent(_root.transform, false);
-            shadowDisc.transform.localPosition = hub.localPosition;
-            shadowDisc.AddComponent<MeshFilter>().sharedMesh = spokes;
-            _shadowDiscs[i] = shadowDisc.AddComponent<MeshRenderer>();
-            _shadowDiscs[i].sharedMaterial = spokeMaterial;
+            // On the frame, not the turning hub: the dither stays put, so the shadow doesn't shimmer.
+            _shadowDiscs[i] = Piece("shadow disc", shadowDiscMesh, _root.transform, hub.localPosition, PropSolid, template);
+            _shadowDiscs[i].sharedMaterial = _shadowDiscMaterial;
             _shadowDiscs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             _shadowDiscs[i].enabled = false;
         }
@@ -240,15 +254,67 @@ internal sealed class DroneModel
 
     private static MeshRenderer Blade(Transform hub, Material template) => Piece("blade", Mesher.Box(new Vector3(PropRadius * 2f, 0.002f, 0.014f)), hub, Vector3.zero, PropSolid, template);
 
-    private static MeshRenderer Disc(Transform hub, Material template)
+    /// <summary>
+    /// The disc's shadow material: the legacy cutout shader (its shadow pass alpha-tests with no keyword, so no stripped variant) on an ordered dither, the
+    /// cutoff picking how many holes. Without it, the Standard shader's Fade mode, which this build showed solid.
+    /// </summary>
+    private static Material DitherShadow(out bool cutout)
     {
-        var renderer = Piece("disc", Mesher.Cylinder(PropRadius, 0.001f, 16), hub, Vector3.zero, PropSolid, template);
-        var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
-        var material = new Material(shader != null ? shader : Shader.Find("UI/Default"));
-        material.SetColor("_TintColor", DiscColor);
-        material.color = DiscColor;
-        renderer.sharedMaterial = material;
-        return renderer;
+        var shader = Shader.Find("Legacy Shaders/Transparent/Cutout/VertexLit");
+        cutout = shader != null;
+        Mod.Log.Msg("Prop disc shadow: " + (cutout ? "dithered cutout" : "Standard fade (cutout shader missing)"));
+        if (!cutout)
+        {
+            return FadeShadow();
+        }
+
+        var texture = new Texture2D(DitherSize, DitherSize, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+        var ranks = DitherRanks();
+        var pixels = new Color32[ranks.Length];
+        for (var i = 0; i < ranks.Length; i++)
+        {
+            pixels[i] = new Color32(0, 0, 0, ranks[i]);
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        var material = new Material(shader) { mainTexture = texture, mainTextureScale = Vector2.one * (DitherCellsAcross / DitherSize) };
+        material.SetFloat("_Cutoff", 1f);
+        return material;
+    }
+
+    /// <summary>The dither's alphas: 0 to 255, each once, in a fixed shuffle.</summary>
+    public static byte[] DitherRanks()
+    {
+        var ranks = new byte[DitherSize * DitherSize];
+        for (var i = 0; i < ranks.Length; i++)
+        {
+            ranks[i] = (byte)i;
+        }
+
+        var random = new System.Random(28);
+        for (var i = ranks.Length - 1; i > 0; i--)
+        {
+            var j = random.Next(i + 1);
+            (ranks[i], ranks[j]) = (ranks[j], ranks[i]);
+        }
+
+        return ranks;
+    }
+
+    /// <summary>The alpha test's cutoff that keeps this share of the cells: those of alpha k and up, k = 256 × (1 - cover), half a step below.</summary>
+    public static float Cutoff(float cover) => (Mathf.Round(256f * (1f - cover)) - 0.5f) / 255f;
+
+    private static Material FadeShadow()
+    {
+        var material = new Material(Shader.Find("Standard"));
+        material.SetFloat("_Mode", 2f);
+        material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetInt("_ZWrite", 0);
+        material.EnableKeyword("_ALPHABLEND_ON");
+        material.renderQueue = 3000;
+        return material;
     }
 
     /// <summary>The UI's shader: this build is sure to carry it, and it draws on a mesh like any other, unlit.</summary>
@@ -318,17 +384,31 @@ internal sealed class DroneModel
             return Finish(vertices, triangles);
         }
 
-        /// <summary>Thin bars through the middle, evenly turned: a star of 2 * count spokes, one mesh.</summary>
-        public static Mesh Spokes(float radius, int count, float width, float height)
+        /// <summary>A flat disc mapped across once for the dither. Each face has its own corners: shared ones would get no normal, and the shadow pass drops those.</summary>
+        public static Mesh Disc(float radius, int sides)
         {
-            var vertices = new List<Vector3>();
-            var triangles = new List<int>();
-            for (var k = 0; k < count; k++)
+            var n = sides + 1;
+            var vertices = new Vector3[n * 2];
+            var uv = new Vector2[n * 2];
+            var triangles = new int[sides * 6];
+            for (var i = 0; i < n; i++)
             {
-                AddBox(new Vector3(radius * 2f, height, width), Quaternion.Euler(0f, k * 180f / count, 0f), vertices, triangles);
+                var at = i == 0 ? Vector3.zero : Ring(i - 1, sides, radius);
+                vertices[i] = vertices[i + n] = at;
+                uv[i] = uv[i + n] = new Vector2(at.x / (2f * radius) + 0.5f, at.z / (2f * radius) + 0.5f);
             }
 
-            return Finish(vertices, triangles);
+            for (var i = 0; i < sides; i++)
+            {
+                var a = i + 1;
+                var b = (i + 1) % sides + 1;
+                new[] { 0, a, b, n, n + b, n + a }.CopyTo(triangles, i * 6);
+            }
+
+            var mesh = new Mesh { vertices = vertices, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private static Vector3 Ring(int i, int sides, float radius)

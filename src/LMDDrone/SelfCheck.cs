@@ -34,9 +34,37 @@ internal static class SelfCheck
 
         // Throttle.
         Check("centre is hover", Mathf.Approximately(FlightMaths.Throttle(0f, 0.2f, true), 0.2f));
-        Check("prop shadow: blades turning at hover", !Visual.DroneModel.ShadowFast(false, 0.2f));
-        Check("prop shadow: a disc at speed, and in Simple", Visual.DroneModel.ShadowFast(false, 0.5f) && Visual.DroneModel.ShadowFast(false, 1f));
-        Check("prop shadow: no flicker on the line", Visual.DroneModel.ShadowFast(true, 0.27f) && !Visual.DroneModel.ShadowFast(false, 0.27f));
+        Check("props: blades only, off and at hover", Visual.DroneModel.DiscShare(0f) == 0f && Visual.DroneModel.DiscShare(0.2f) == 0f);
+        Check("props: a whole disc when fast, densest at full blast (Simple)", Visual.DroneModel.DiscShare(0.65f) == 1f && Visual.DroneModel.BlastShare(0.65f) == 0f && Visual.DroneModel.BlastShare(1f) == 1f);
+        var smooth = true;
+        for (var t = 0f; t < 1f; t += 0.01f)
+        {
+            smooth &= Visual.DroneModel.DiscShare(t + 0.01f) - Visual.DroneModel.DiscShare(t) < 0.03f && Visual.DroneModel.BlastShare(t + 0.01f) - Visual.DroneModel.BlastShare(t) < 0.03f;
+        }
+
+        Check("props: no switch point, a little thrust is a little change", smooth);
+        Check("props: the disc comes in over a wide range, halfway at mid thrust", Mathf.Abs(Visual.DroneModel.DiscShare(0.425f) - 0.5f) < 0.01f);
+        Check("prop shadow: none at hover, 25% whole, 45% full blast", Visual.DroneModel.ShadowCover(0f, 0f) == 0f && Mathf.Approximately(Visual.DroneModel.ShadowCover(1f, 0f), 0.25f) && Mathf.Approximately(Visual.DroneModel.ShadowCover(1f, 1f), 0.45f));
+        var dither = Visual.DroneModel.DitherRanks();
+        var seen = new bool[256];
+        foreach (var rank in dither)
+        {
+            seen[rank] = true;
+        }
+
+        var exact = true;
+        foreach (var cover in new[] { 0f, 0.1f, 0.25f, 0.45f, 1f })
+        {
+            var kept = 0;
+            foreach (var rank in dither)
+            {
+                kept += rank / 255f >= Visual.DroneModel.Cutoff(cover) ? 1 : 0;
+            }
+
+            exact &= Mathf.Abs(kept / 256f - cover) <= 0.5f / 256f;
+        }
+
+        Check("prop shadow dither: every alpha once, the cutoff keeps the asked share", dither.Length == 256 && System.Array.TrueForAll(seen, s => s) && exact);
         Check("up is full", Mathf.Approximately(FlightMaths.Throttle(1f, 0.2f, true), 1f));
         Check("down is none", FlightMaths.Throttle(-1f, 0.2f, true) == 0f);
         Check("a radio's centre is half", Mathf.Approximately(FlightMaths.Throttle(0f, 0.2f, false), 0.5f));

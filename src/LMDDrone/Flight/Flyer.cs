@@ -101,6 +101,10 @@ internal sealed class Flyer
     private const float CutStaticPeak = 1f;
     private const float LimitStaticMost = 0.35f;
 
+    /// <summary>Simple's props: hover's thrust when still, and the speed past which they show full blast.</summary>
+    private const float HoverThrust = 0.2f;
+    private const float SpeedForBlast = 20f;
+
     /// <summary>The frame from the camera in Advanced: the camera up front, between and under the front props, as on a real quad.</summary>
     private static readonly Vector3 FrameFromCamera = new(0f, -0.012f, -0.125f);
 
@@ -594,13 +598,14 @@ internal sealed class Flyer
             else
             {
                 _model.Place(_position, _advanced.Attitude, ShadowScale);
-                _model.SpinShadow(_advanced.Armed ? Mathf.Max(0.2f, _advanced.Thrust) : _advanced.Thrust, dt);
+                _model.Spin(_advanced.Armed ? Mathf.Max(0.2f, _advanced.Thrust) : _advanced.Thrust, dt);
             }
         }
         else
         {
             _model.Place(_position, Quaternion.Euler(0f, _simple.Yaw, 0f), ShadowScale);
-            _model.SpinShadow(1f, dt);
+            // Simple has no throttle: hovering still is slow blades, cruising is the disc.
+            _model.Spin(Mathf.Clamp01(HoverThrust + _velocity.magnitude / SpeedForBlast), dt);
             _motors.Update(Mathf.Clamp01(0.3f + _velocity.magnitude / 40f), 0f, _velocity.magnitude, false, dt);
         }
 
