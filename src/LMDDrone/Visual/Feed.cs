@@ -20,9 +20,13 @@ internal sealed class Feed
     private TextMeshProUGUI _bikeText;
     private RawImage _pointer;
 
+    /// <summary>The static on screen now, 0..1.</summary>
+    public float Shown { get; private set; }
+
     /// <summary>0..1 of static.</summary>
     public void Static(float amount)
     {
+        Shown = Mathf.Clamp01(amount);
         if (_root == null)
         {
             return;

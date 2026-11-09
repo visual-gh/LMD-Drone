@@ -122,6 +122,7 @@ internal sealed class Flyer
     private float _stepsOwed;
     private int _returnFrames;
     private int _handOverFrames;
+    private float _cutFrom;
     private bool _taken;
     private bool _bikeFree;
     private float _baseFov;
@@ -239,7 +240,8 @@ internal sealed class Flyer
                 LateCrashing();
                 break;
             case Phase.CuttingOut:
-                _feed.Static(Mathf.Clamp01(_phaseTime / CutSeconds) * CutStaticPeak);
+                // From the static already on screen (a crash's, the map edge's): a ramp from 0 flashed one clear frame.
+                _feed.Static(Mathf.Max(_cutFrom, Mathf.Clamp01(_phaseTime / CutSeconds) * CutStaticPeak));
                 if (_taken)
                 {
                     HoldCamera();
@@ -534,6 +536,7 @@ internal sealed class Flyer
 
     private void StartCutOut()
     {
+        _cutFrom = _feed.Shown;
         _phaseTime = 0f;
         Phase = Phase.CuttingOut;
     }
@@ -620,8 +623,10 @@ internal sealed class Flyer
             Collision.Move(ref _position, ref _velocity, dt, AdvancedBounce);
             _view = _advanced.View;
             _model.Place(_position, _advanced.Attitude, ShadowScale);
-            _feed.Static(Mathf.Clamp01(_phaseTime / CrashSeconds) * 0.9f + 0.1f);
         }
+
+        // Also under a pause (its timer stands still): a pause mustn't clear a crashed picture.
+        _feed.Static(Mathf.Clamp01(_phaseTime / CrashSeconds) * 0.9f + 0.1f);
 
         HoldCamera();
         Place();
