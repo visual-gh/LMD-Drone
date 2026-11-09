@@ -165,6 +165,7 @@ internal sealed class Flyer
     {
         if (!Find())
         {
+            SelectButton.Block(false);
             Abandon();
             return;
         }
@@ -176,6 +177,7 @@ internal sealed class Flyer
 
         // Pause does not stop time in this game: a screen up is the signal, and only the flight's own timers read it.
         var paused = GameState.MenuOpen;
+        SelectButton.Block(Phase == Phase.Flying && !paused);
 
         // The readout's toggle is for a clean picture: the hints go with it.
         Hud.ShowFlightHints(Phase == Phase.Flying && !paused && Config.Osd, _fromBreak);
@@ -399,15 +401,10 @@ internal sealed class Flyer
             SwitchMode();
         }
 
-        if (Gamepad.Pressed(Gamepad.View) || Input.GetKeyDown(KeyCode.H))
+        // The camera's tilt to its default and back, on LMD Alt Camera's reset button (Select / Delete). The readout's switch is in the settings only.
+        if (Gamepad.Pressed(Gamepad.View) || Input.GetKeyDown(KeyCode.Delete))
         {
-            Config.Osd = !Config.Osd;
-            Config.Save();
-        }
-
-        if (Gamepad.Pressed(Gamepad.RightThumb) || Input.GetKeyDown(KeyCode.G))
-        {
-            (Config.FlightMode == FlightMode.Simple ? _simple.Tilt : _advanced.Tilt).Home();
+            (Config.FlightMode == FlightMode.Simple ? _simple.Tilt : _advanced.Tilt).Toggle();
         }
 
         // Nothing rights a quad on its back on the ground, so it rights itself after a moment.
@@ -431,7 +428,7 @@ internal sealed class Flyer
     {
         if (Config.FlightMode == FlightMode.Simple)
         {
-            _simple.Begin(_view, 0f);
+            _simple.Begin(_view);
         }
         else
         {
@@ -730,7 +727,7 @@ internal sealed class Flyer
         HookPreCull();
         if (Config.FlightMode == FlightMode.Simple)
         {
-            _simple.Begin(_view, -StartLookDown);
+            _simple.Begin(_view);
         }
         else
         {

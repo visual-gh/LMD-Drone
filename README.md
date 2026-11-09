@@ -33,9 +33,8 @@ The drone is only available when the bike is stopped on the ground, and during a
 | Y (X in a break) | X | Launch |
 | B | Backspace | Back to the bike |
 | X | Tab | Switch between Simple and Advanced |
-| View | H | Readout and hints on / off |
-| D-pad ↑ ↓ | R / F | Camera tilt: tap for a step, hold to sweep |
-| R3 | G | Camera tilt back to its start |
+| D-pad ↑ ↓ | R / F | Camera tilt: tap for a step, hold to sweep. It's the mode's setting, saved: the next flight starts there |
+| Select | Delete | Camera tilt to its default; again, and yours is back |
 
 | Simple | Normal | Alternate | Keyboard |
 |:---|:---|:---|:---|
@@ -89,6 +88,9 @@ Settings are in `UserData\LMDDrone.cfg`, where each one is explained. F11 reload
 | `AltitudeFrom` | Camp | What the readout's height is measured from: the mountain's finish camp, or the bike |
 | `FlightMode` | Simple | Simple or Advanced |
 | `Volume` | 0.5 | Of the motors, 0 to 1 |
+| `SimpleTilt` | -35 | Simple's camera tilt, like a gimbal: -90 (straight down) to 30 |
+| `AdvancedUptilt` | 35 | Advanced's camera uptilt above the nose, 0 to 60 (FPV freestyle 30-45, racing 45-60) |
+| `Osd` | on | The readout and hints (settings only) |
 
 <br>
 

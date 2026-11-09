@@ -3,6 +3,7 @@ using LMDDrone.Flight;
 using MelonLoader;
 using MelonLoader.Preferences;
 using MelonLoader.Utils;
+using UnityEngine;
 
 namespace LMDDrone;
 
@@ -22,6 +23,11 @@ internal static class Config
     private static MelonPreferences_Entry<float> _advancedRate;
     private static MelonPreferences_Entry<float> _advancedExpo;
     private static MelonPreferences_Entry<float> _advancedUptilt;
+    private static MelonPreferences_Entry<float> _simpleTilt;
+    private static MelonPreferences_Entry<int> _settingsVersion;
+
+    public const float AdvancedUptiltDefault = 35f;
+    public const float SimpleTiltDefault = -35f;
     private static MelonPreferences_Entry<float> _advancedFov;
     private static MelonPreferences_Entry<float> _advancedYawRate;
     private static MelonPreferences_Entry<float> _advancedThrust;
@@ -55,7 +61,17 @@ internal static class Config
     public static float SimpleFov => _simpleFov.Value;
     public static float AdvancedRate => _advancedRate.Value;
     public static float AdvancedExpo => _advancedExpo.Value;
-    public static float AdvancedUptilt => _advancedUptilt.Value;
+    public static float AdvancedUptilt
+    {
+        get => _advancedUptilt.Value;
+        set => _advancedUptilt.Value = value;
+    }
+
+    public static float SimpleTilt
+    {
+        get => _simpleTilt.Value;
+        set => _simpleTilt.Value = value;
+    }
     public static float AdvancedFov => _advancedFov.Value;
     public static float AdvancedYawRate => _advancedYawRate.Value;
     public static float AdvancedThrust => _advancedThrust.Value;
@@ -80,7 +96,8 @@ internal static class Config
         _simpleFov = _category.CreateEntry("SimpleFov", 80f, "Field of View", "Simple: field of view.", validator: new ValueRange<float>(50f, 110f));
         _advancedRate = _category.CreateEntry("AdvancedRate", 600f, "Rate", "Advanced: top pitch and roll rate, degrees per second.", validator: new ValueRange<float>(200f, 1000f));
         _advancedExpo = _category.CreateEntry("AdvancedExpo", 0.6f, "Expo", "Advanced: 0 is a straight line from the stick to the rate. Higher is calmer around the centre.", validator: new ValueRange<float>(0f, 0.9f), is_hidden: true);
-        _advancedUptilt = _category.CreateEntry("AdvancedUptilt", 25f, "Camera Uptilt", "Advanced: degrees the camera sits above the quad's nose. More is for flying faster.", validator: new ValueRange<float>(0f, 45f));
+        _simpleTilt = _category.CreateEntry("SimpleTilt", SimpleTiltDefault, "Camera Tilt", "Simple: degrees the camera looks up (+) or down (-), like a gimbal, from -90 (straight down) to 30. D-pad up/down in flight; Select (Delete) flips to the default and back.", validator: new ValueRange<float>(-90f, 30f));
+        _advancedUptilt = _category.CreateEntry("AdvancedUptilt", AdvancedUptiltDefault, "Camera Uptilt", "Advanced: degrees the camera sits above the quad's nose, 0 to 60. FPV freestyle flies around 30-45, racing 45-60. D-pad up/down in flight; Select (Delete) flips to the default and back.", validator: new ValueRange<float>(0f, 60f));
         _advancedFov = _category.CreateEntry("AdvancedFov", 110f, "Field of View", "Advanced: field of view.", validator: new ValueRange<float>(70f, 130f));
         _advancedYawRate = _category.CreateEntry("AdvancedYawRate", 360f, description: "Advanced: top yaw rate, degrees per second.", is_hidden: true);
         _advancedThrust = _category.CreateEntry("AdvancedThrust", 5f, description: "Advanced: full throttle as a multiple of the quad's weight.", is_hidden: true);
@@ -89,6 +106,15 @@ internal static class Config
         _advancedPropsInView = _category.CreateEntry("AdvancedPropsInView", false, description: "Advanced: the front props at the top of the picture, as on a real FPV camera.", is_hidden: true);
         _throttleCentre = _category.CreateEntry("ThrottleCentre", true, description: "Advanced: the left stick's centre is hover. Off, its centre is half thrust and the bottom is none, as on a real radio.", is_hidden: true);
         _deadzone = _category.CreateEntry("Deadzone", 0.1f, description: "Stick travel that is ignored. Raise it if the drone drifts.", is_hidden: true);
+        _settingsVersion = _category.CreateEntry("SettingsVersion", 0, description: "Which version of these settings this file holds. Not a setting: leave it be.", is_hidden: true);
+
+        // Version 1: the uptilt's default went from 25 to 35; a file still on the old default moves with it.
+        if (_settingsVersion.Value < 1 && Mathf.Approximately(_advancedUptilt.Value, 25f))
+        {
+            _advancedUptilt.Value = AdvancedUptiltDefault;
+        }
+
+        _settingsVersion.Value = 1;
         _category.SaveToFile(false);
     }
 

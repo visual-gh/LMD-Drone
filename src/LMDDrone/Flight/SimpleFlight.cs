@@ -40,12 +40,12 @@ internal sealed class SimpleFlight
     public float Yaw { get; private set; }
 
     /// <summary>From wherever it was: what it had as a heading and how it looked.</summary>
-    public void Begin(Quaternion attitude, float cameraTilt)
+    public void Begin(Quaternion attitude)
     {
         var forward = attitude * Vector3.forward;
         Yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
         _yawRate = _yawRateRate = 0f;
-        Tilt.Begin(cameraTilt, 0f);
+        Tilt.Begin();
         _velocityRate = Vector3.zero;
         _lean = _leanRate = _bank = _bankRate = 0f;
     }
@@ -53,8 +53,8 @@ internal sealed class SimpleFlight
     /// <summary>The picture's rotation.</summary>
     public Quaternion View => Quaternion.Euler(-Tilt.Shown + _lean, Yaw, _bank);
 
-    /// <summary>Home is level.</summary>
-    public CameraTilt Tilt { get; } = new();
+    /// <summary>The Camera Tilt setting, a gimbal's: straight down to a little up.</summary>
+    public CameraTilt Tilt { get; } = new("Tilt", -90f, 30f, Config.SimpleTiltDefault, () => Config.SimpleTilt, v => Config.SimpleTilt = v, Config.Save);
 
     public void Step(in PilotInput input, Vector3 position, ref Vector3 velocity, float dt)
     {

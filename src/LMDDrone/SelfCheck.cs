@@ -118,26 +118,35 @@ internal static class SelfCheck
         var up = FlightMaths.Turn(Quaternion.identity, new Vector3(90f, 0f, 0f), 1f) * Vector3.forward;
         Check("+x tips the nose down", up.y < -0.9f, up.ToString());
 
-        // Camera tilt: a tap is one step, a 1.5 s hold sweeps the range, home eases back and lands.
-        var tilt = new CameraTilt();
-        tilt.Begin(0f, 0f);
+        // Camera tilt: the setting itself. A tap is one step, a hold sweeps and stops at the range's end, saved once when let go; Select flips to the
+        // default and back; the shown angle eases and lands.
+        var setting = 35f;
+        var saves = 0;
+        var tilt = new CameraTilt("Uptilt", 0f, 60f, 35f, () => setting, v => setting = v, () => saves++);
+        tilt.Begin();
         tilt.Step(1f, 1f / 60f);
         tilt.Step(0f, 1f / 60f);
-        Check("tilt tap is one step", Mathf.Approximately(tilt.Target, 10f), tilt.Target.ToString());
-        tilt.Begin(CameraTilt.Lowest, 0f);
+        Check("tilt tap is one step of the setting, saved", Mathf.Approximately(setting, 45f) && saves == 1, setting + " " + saves);
         for (var t = 0f; t < 1.5f; t += 1f / 240f)
         {
             tilt.Step(1f, 1f / 240f);
         }
 
-        Check("tilt hold sweeps the range", tilt.Target == CameraTilt.Highest, tilt.Target.ToString());
-        tilt.Home();
+        Check("tilt hold sweeps to the top and stops", setting == 60f && saves == 1, setting.ToString());
+        tilt.Step(0f, 1f / 60f);
+        tilt.Toggle();
+        Check("Select: the default", setting == 35f && tilt.Text == "Uptilt: default", tilt.Text);
+        tilt.Toggle();
+        Check("Select again: yours back", setting == 60f && tilt.Text == "Uptilt 60°", tilt.Text);
+        setting = 20f;
         for (var t = 0f; t < 3f; t += 1f / 60f)
         {
             tilt.Step(0f, 1f / 60f);
         }
 
-        Check("tilt home lands", tilt.Shown == 0f, tilt.Shown.ToString());
+        Check("a setting changed elsewhere shows, eased, and lands", tilt.Shown == 20f, tilt.Shown.ToString());
+        var gimbal = new CameraTilt("Tilt", -90f, 30f, -35f, () => -100f, _ => { }, () => { });
+        Check("Simple's tilt: -90 to 30", gimbal.Target == -90f && gimbal.Text == "Tilt -90°", gimbal.Text);
 
         // Landing: full down on the ground disarms, the same in the air doesn't, above centre arms.
         var quad = new AdvancedFlight();

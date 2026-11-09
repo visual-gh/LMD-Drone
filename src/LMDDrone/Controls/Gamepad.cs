@@ -10,6 +10,7 @@ internal static class Gamepad
     public const ushort DpadDown = 0x0002;
     public const ushort DpadLeft = 0x0004;
     public const ushort DpadRight = 0x0008;
+    public const ushort Start = 0x0010;
     public const ushort View = 0x0020;
     public const ushort RightThumb = 0x0080;
     public const ushort B = 0x2000;
@@ -133,6 +134,26 @@ internal static class Gamepad
     {
         var magnitude = Mathf.Min(1f, raw.magnitude);
         return magnitude <= deadzone ? Vector2.zero : raw.normalized * ((magnitude - deadzone) / (1f - deadzone));
+    }
+
+    /// <summary>Select down on a pad right now, without Start: read fresh, not from this frame's poll.</summary>
+    public static bool SelectAlone()
+    {
+        if (_unavailable)
+        {
+            return false;
+        }
+
+        ushort buttons = 0;
+        for (uint i = 0; i < 4; i++)
+        {
+            if ((_pads & (1 << (int)i)) != 0 && XInputGetState(i, out var state) == 0)
+            {
+                buttons |= state.Buttons;
+            }
+        }
+
+        return (buttons & View) != 0 && (buttons & Start) == 0;
     }
 
     public static bool Held(ushort button) => (_current & button) != 0;

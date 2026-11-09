@@ -43,8 +43,8 @@ internal sealed class AdvancedFlight
     /// <summary>Off once landed, until the throttle goes above centre.</summary>
     public bool Armed { get; private set; } = true;
 
-    /// <summary>Home is the setting's uptilt.</summary>
-    public CameraTilt Tilt { get; } = new();
+    /// <summary>The Camera Uptilt setting.</summary>
+    public CameraTilt Tilt { get; } = new("Uptilt", 0f, 60f, Config.AdvancedUptiltDefault, () => Config.AdvancedUptilt, v => Config.AdvancedUptilt = v, Config.Save);
 
     /// <summary>The picture's rotation: the camera sits tilted up from the quad's nose.</summary>
     public Quaternion View => Attitude * Quaternion.Euler(-Tilt.Shown, 0f, 0f);
@@ -54,7 +54,7 @@ internal sealed class AdvancedFlight
     {
         Level(attitude);
         Armed = true;
-        Tilt.Begin(Config.AdvancedUptilt, Config.AdvancedUptilt);
+        Tilt.Begin();
     }
 
     /// <summary>Upright where it is, nothing moving: for a quad stuck on its back. The camera and the motors stay as they were.</summary>

@@ -3,47 +3,80 @@ using UnityEngine;
 namespace LMDDrone.Flight;
 
 /// <summary>
-/// The camera's tilt off the D-pad, the same in both modes: a tap is one step, a hold sweeps after a moment, and the shown angle eases there on LMD Alt Camera's zoom curve.
-/// Degrees, up positive.
+/// A mode's camera tilt, which is its setting: the D-pad changes the setting itself (a tap is one step, a hold sweeps after a moment), saved when let go, so
+/// the Mods page shows it and the next flight starts there, and a change made on the Mods page shows at once. Select / Delete flips between the default and
+/// the player's own value, LMD Alt Camera's way. The shown angle eases there on Alt Camera's zoom curve. Degrees, up positive.
 /// </summary>
 internal sealed class CameraTilt
 {
-    public const float Lowest = -90f;
-    public const float Highest = 90f;
-
     private const float StepSize = 10f;
     private const float HoldDelay = 0.25f;
 
-    /// <summary>With the step and the delay, a hold sweeps the whole range in about 1.5 s.</summary>
+    /// <summary>With the step and the delay, a hold sweeps a 90° range in about a second.</summary>
     private const float HoldRate = 150f;
 
     /// <summary>Alt Camera's ViewMath.EaseZoom, its rate and where it lands.</summary>
     private const float Ease = 6f;
     private const float Landed = 0.001f;
 
+    private readonly string _label;
+    private readonly Func<float> _get;
+    private readonly Action<float> _set;
+    private readonly Action _save;
     private float _held;
-    private float _home;
+    private float? _mine;
+    private bool _unsaved;
 
-    public float Target { get; private set; }
+    public CameraTilt(string label, float lowest, float highest, float @default, Func<float> get, Action<float> set, Action save)
+    {
+        _label = label;
+        Lowest = lowest;
+        Highest = highest;
+        Default = @default;
+        _get = get;
+        _set = set;
+        _save = save;
+    }
+
+    public float Lowest { get; }
+
+    public float Highest { get; }
+
+    public float Default { get; }
+
+    /// <summary>The setting, within the range.</summary>
+    public float Target => Mathf.Clamp(_get(), Lowest, Highest);
 
     public float Shown { get; private set; }
 
-    public void Begin(float tilt, float home)
+    public void Begin()
     {
-        Target = Shown = Mathf.Clamp(tilt, Lowest, Highest);
-        _home = home;
+        Shown = Target;
         _held = 0f;
     }
 
-    /// <summary>Back to where the mode starts it, eased.</summary>
-    public void Home()
+    /// <summary>The default, and again the player's own value back; a change in between makes the new value theirs.</summary>
+    public void Toggle()
     {
-        Target = _home;
+        if (!Mathf.Approximately(Target, Default))
+        {
+            _mine = Target;
+            _set(Default);
+        }
+        else if (_mine is float mine)
+        {
+            _set(mine);
+            _mine = null;
+        }
+
+        _save();
         Report();
     }
 
-    /// <summary>The tilt as LMD Mod Menu's Show Values puts it, when on.</summary>
-    private void Report() => Game.OtherMods.ShowValue(FormattableString.Invariant($"Drone camera · Tilt {Target:0}°"));
+    /// <summary>As LMD Mod Menu's Show Values puts it, when on: the value only.</summary>
+    public string Text => Mathf.Approximately(Target, Default) ? $"{_label}: default" : FormattableString.Invariant($"{_label} {Target:0}°");
+
+    private void Report() => Game.OtherMods.ShowValue(Text);
 
     public void Step(float stick, float dt)
     {
@@ -51,22 +84,34 @@ internal sealed class CameraTilt
         if (stick == 0f)
         {
             _held = 0f;
+            if (_unsaved)
+            {
+                _unsaved = false;
+                _save();
+            }
         }
         else
         {
+            var value = Target;
             if (_held == 0f)
             {
-                Target += StepSize * Mathf.Sign(stick);
+                value += StepSize * Mathf.Sign(stick);
             }
             else if (_held >= HoldDelay)
             {
-                Target += stick * HoldRate * dt;
+                value += stick * HoldRate * dt;
             }
 
             _held += dt;
+            value = Mathf.Clamp(value, Lowest, Highest);
+            if (value != Target)
+            {
+                _set(value);
+                _mine = null;
+                _unsaved = true;
+            }
         }
 
-        Target = Mathf.Clamp(Target, Lowest, Highest);
         if (Mathf.Round(Target) != before)
         {
             Report();
