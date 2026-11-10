@@ -126,7 +126,7 @@ internal static class SelfCheck
         tilt.Begin();
         tilt.Step(1f, 1f / 60f);
         tilt.Step(0f, 1f / 60f);
-        Check("tilt tap is one step of the setting, saved", Mathf.Approximately(setting, 45f) && saves == 1, setting + " " + saves);
+        Check("tilt tap is one step of the setting, saved", Mathf.Approximately(setting, 40f) && saves == 1, setting + " " + saves);
         for (var t = 0f; t < 1.5f; t += 1f / 240f)
         {
             tilt.Step(1f, 1f / 240f);

@@ -9,7 +9,7 @@ namespace LMDDrone.Flight;
 /// </summary>
 internal sealed class CameraTilt
 {
-    private const float StepSize = 10f;
+    private const float StepSize = 5f;
     private const float HoldDelay = 0.25f;
 
     /// <summary>With the step and the delay, a hold sweeps a 90° range in about a second.</summary>
