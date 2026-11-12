@@ -22,6 +22,8 @@ Watch the demo on [YouTube](https://youtu.be/VEN03Tf54Uk)
 </tr>
 </table>
 
+Drone is one of the LMD mods: [LMD Reloaded](https://github.com/visual-gh/LMD-Reloaded) installs them all and keeps them up to date.
+
 <br>
 
 ## Controls
@@ -71,10 +73,18 @@ The bike can't be touched while you fly, and flying doesn't start the clock. If 
 
 ## Install
 
-1. Open the game folder (Steam: right-click the game → Manage → Browse local files).
-2. Download `MelonLoader.x64.zip` (0.7) from the [MelonLoader releases](https://github.com/LavaGang/MelonLoader/releases) and extract it into the game folder. Use the zip, not the installer: the installer can pick the wrong build for this game. Start the game once, then quit.
-3. Extract the LMD Drone zip from the releases page into the game folder.
-4. Start the game, stop on a trail and press Y.
+**The easy way:** [LMD Reloaded](https://github.com/visual-gh/LMD-Reloaded/releases/latest) sets up MelonLoader and every LMD mod in one go, on Windows, Linux and Steam Deck. Run it again to update.
+
+**By hand,** on Windows:
+
+1. Open the game folder: in Steam, right-click the game → Manage → Browse local files.
+2. Download `MelonLoader.x64.zip` (0.7) from [MelonLoader's releases](https://github.com/LavaGang/MelonLoader/releases) and extract it there. Take the zip, not the installer: the installer can pick the wrong build for this game.
+3. Download the zip from this mod's [releases page](https://github.com/visual-gh/LMD-Drone/releases/latest) and extract it there too.
+4. Start the game. The first start takes a few minutes while MelonLoader sets itself up.
+
+MelonLoader runs on .NET 6. If the mods don't load, install the [.NET 6 Runtime](https://dotnet.microsoft.com/download/dotnet/6.0) (x64). To remove the mod, delete `Mods\LMDDrone.dll`: your settings stay in `UserData`.
+
+Then stop on a trail and press Y.
 
 <br>
 
@@ -98,21 +108,27 @@ Settings are in `UserData\LMDDrone.cfg`, where each one is explained. F11 reload
 
 - Grass, flowers and bushes don't stop it. Trees and rocks do.
 - It casts a shadow if the game's shadows are on.
-- With LMD VR, it stays on the ground while the headset is on.
+- With LMD VR, you fly it in the headset.
 - The model and the motor sound are made by the mod: the game has none.
-- Problems: the log is `MelonLoader\Latest.log`, this mod's lines start with `[LMD_Drone]`.
+
+<br>
+
+## If something's wrong
+
+- The log is `MelonLoader\Latest.log`, and this mod's lines start with `[LMD_Drone]`. Attach them to an [issue](https://github.com/visual-gh/LMD-Drone/issues).
+- If the game hangs when you quit, add `--quitfix` to its launch options in Steam.
 
 <br>
 
 ## Building
 
-You need the game with MelonLoader (started once) and a .NET SDK 6 or newer. `.\build.ps1` builds the mod and puts the release zip in `dist\`; `-Install` also copies the DLL into the game's `Mods` folder.
+You need the game with MelonLoader (started once) and a .NET SDK 6 or newer. `.\build.ps1` builds the mod and puts the release zip in `dist\`; `-Install` also copies it into the game's `Mods` folder.
 
 <br>
 
 ## Credits
 
-- **Megagon Industries** for the game.
+- **Megagon Industries** for Lonely Mountains: Downhill.
 - **LavaGang** for [MelonLoader](https://github.com/LavaGang/MelonLoader).
 
 <br>
