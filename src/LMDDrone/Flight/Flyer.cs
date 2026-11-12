@@ -306,7 +306,7 @@ internal sealed class Flyer
         Hud.NoteRide(GameState.Crashed(_bike), GameState.Speed(_bike));
         // At a resting place, the drone goes from the break; around it, before or after one, Y and the place are the game's.
         var resting = GameState.Resting;
-        if (!Config.Enabled || !GameState.Riding || GameState.MenuOpen || GameState.Crashed(_bike) || GameState.Airborne(_bike) || GameState.Speed(_bike) >= StoppedSpeed || Hud.FinishShowing || OtherMods.HeadsetOn
+        if (!Config.Enabled || !GameState.Riding || GameState.MenuOpen || GameState.Crashed(_bike) || GameState.Airborne(_bike) || GameState.Speed(_bike) >= StoppedSpeed || Hud.FinishShowing
             || (!resting && GameState.NearRest(_bike.transform.position)))
         {
             _stoppedSince = -1f;
@@ -372,7 +372,7 @@ internal sealed class Flyer
 
     private void UpdateFlying(bool paused)
     {
-        if (!Config.Enabled || !GameState.Riding || OtherMods.HeadsetOn)
+        if (!Config.Enabled || !GameState.Riding)
         {
             Land();
             return;

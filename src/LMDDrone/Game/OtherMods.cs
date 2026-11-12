@@ -4,7 +4,7 @@ using MelonLoader;
 namespace LMDDrone.Game;
 
 /// <summary>
-/// Sets the other mods that read the pad or move the camera aside during a flight, the way LMD VR does it: by melon name and reflection, with no compile-time reference, so this
+/// Sets the other mods that read the pad or move the camera aside during a flight: by melon name and reflection, with no compile-time reference, so this
 /// mod runs the same without them. Any failure means that mod just isn't set aside, and is said in the log.
 /// </summary>
 internal static class OtherMods
@@ -12,34 +12,10 @@ internal static class OtherMods
     private static object _altCameraState;
     private static MethodInfo _altCameraSuspend;
     private static MethodInfo _altCameraResume;
-    private static PropertyInfo _altCameraSuspended;
     private static PropertyInfo _freestylerSetAside;
-    private static PropertyInfo _vrHeadsetOn;
     private static MethodInfo _menuShow;
     private static bool _resolved;
     private static bool _pausedByUs;
-
-    /// <summary>LMD VR has the headset on (its own flag, or, from an older LMD VR, Alt Camera put aside by something else).</summary>
-    public static bool HeadsetOn
-    {
-        get
-        {
-            Resolve();
-            try
-            {
-                if (_vrHeadsetOn != null)
-                {
-                    return (bool)_vrHeadsetOn.GetValue(null);
-                }
-
-                return !_pausedByUs && _altCameraSuspended != null && (bool)_altCameraSuspended.GetValue(_altCameraState);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-    }
 
     /// <summary>A value as short text on screen, through LMD Mod Menu's Show Values (it draws only if the player turned that on).</summary>
     public static void ShowValue(string text)
@@ -70,7 +46,7 @@ internal static class OtherMods
         }
     }
 
-    /// <summary>Sets Alt Camera aside or gives it back, once each way; never gives it back while LMD VR holds it.</summary>
+    /// <summary>Sets Alt Camera aside or gives it back, once each way.</summary>
     public static void PauseCamera(bool pause)
     {
         Resolve();
@@ -82,11 +58,6 @@ internal static class OtherMods
         _pausedByUs = pause;
         try
         {
-            if (!pause && _vrHeadsetOn != null && (bool)_vrHeadsetOn.GetValue(null))
-            {
-                return;
-            }
-
             (pause ? _altCameraSuspend : _altCameraResume)?.Invoke(_altCameraState, null);
         }
         catch (Exception e)
@@ -111,7 +82,6 @@ internal static class OtherMods
                 _altCameraState = camera.GetType().GetField("_state", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(camera);
                 _altCameraSuspend = _altCameraState?.GetType().GetMethod("SuspendOperation");
                 _altCameraResume = _altCameraState?.GetType().GetMethod("ResumeOperation");
-                _altCameraSuspended = _altCameraState?.GetType().GetProperty("Suspended");
                 if (_altCameraSuspend == null || _altCameraResume == null)
                 {
                     Mod.Log.Warning("Found LMD Alt Camera, but it can't be set aside.");
@@ -121,8 +91,6 @@ internal static class OtherMods
             var menu = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD Mod Menu");
             _menuShow = menu?.GetType().GetMethod("Show", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
 
-            var vr = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD VR");
-            _vrHeadsetOn = vr?.GetType().GetProperty("HeadsetOn", BindingFlags.Static | BindingFlags.Public);
 
             var freestyler = MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "LMD Freestyler");
             if (freestyler != null)
