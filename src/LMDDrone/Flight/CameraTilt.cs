@@ -3,7 +3,7 @@ using UnityEngine;
 namespace LMDDrone.Flight;
 
 /// <summary>
-/// A mode's camera tilt, which is its setting: the D-pad changes the setting itself (a tap is one step, a hold sweeps after a moment), saved when let go, so
+/// A mode's camera tilt, which is its setting: the D-pad changes the setting itself (a tap is one step, a hold repeats it after a moment, on the Mods page's 5° steps), saved when let go, so
 /// the Mods page shows it and the next flight starts there, and a change made on the Mods page shows at once. Select / Delete flips between the default and
 /// the player's own value, LMD Alt Camera's way. The shown angle eases there on Alt Camera's zoom curve. Degrees, up positive.
 /// </summary>
@@ -12,8 +12,8 @@ internal sealed class CameraTilt
     private const float StepSize = 5f;
     private const float HoldDelay = 0.25f;
 
-    /// <summary>With the step and the delay, a hold sweeps a 90° range in about a second.</summary>
-    private const float HoldRate = 150f;
+    /// <summary>Seconds between a hold's steps: with the delay, a 90° range in about a second and a quarter.</summary>
+    private const float RepeatEvery = 1f / 18f;
 
     /// <summary>Alt Camera's ViewMath.EaseZoom, its rate and where it lands.</summary>
     private const float Ease = 6f;
@@ -24,6 +24,7 @@ internal sealed class CameraTilt
     private readonly Action<float> _set;
     private readonly Action _save;
     private float _held;
+    private int _stepped;
     private float? _mine;
     private bool _unsaved;
 
@@ -78,12 +79,18 @@ internal sealed class CameraTilt
 
     private void Report() => Game.OtherMods.ShowValue(Text);
 
+    /// <summary>The next 5° value that way: a value between steps (an older hold's) lands on the grid.</summary>
+    public static float NextStep(float value, float direction) => direction > 0f
+        ? (Mathf.Floor(value / StepSize + 0.001f) + 1f) * StepSize
+        : (Mathf.Ceil(value / StepSize - 0.001f) - 1f) * StepSize;
+
     public void Step(float stick, float dt)
     {
         var before = Mathf.Round(Target);
         if (stick == 0f)
         {
             _held = 0f;
+            _stepped = 0;
             if (_unsaved)
             {
                 _unsaved = false;
@@ -93,17 +100,13 @@ internal sealed class CameraTilt
         else
         {
             var value = Target;
-            if (_held == 0f)
+            var due = 1 + Mathf.FloorToInt(Mathf.Max(0f, _held - HoldDelay) / RepeatEvery);
+            for (; _stepped < due; _stepped++)
             {
-                value += StepSize * Mathf.Sign(stick);
-            }
-            else if (_held >= HoldDelay)
-            {
-                value += stick * HoldRate * dt;
+                value = Mathf.Clamp(NextStep(value, stick), Lowest, Highest);
             }
 
             _held += dt;
-            value = Mathf.Clamp(value, Lowest, Highest);
             if (value != Target)
             {
                 _set(value);

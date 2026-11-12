@@ -145,6 +145,16 @@ internal static class SelfCheck
         }
 
         Check("a setting changed elsewhere shows, eased, and lands", tilt.Shown == 20f, tilt.Shown.ToString());
+        setting = 37.3f;
+        var onGrid = true;
+        for (var t = 0f; t < 0.5f; t += 1f / 240f)
+        {
+            tilt.Step(-1f, 1f / 240f);
+            onGrid &= Mathf.Approximately(setting % 5f, 0f);
+        }
+
+        tilt.Step(0f, 1f / 60f);
+        Check("a hold repeats 5° steps, from a value between them onto the grid", onGrid && setting == 15f, setting.ToString());
         var gimbal = new CameraTilt("Tilt", -90f, 30f, -35f, () => -100f, _ => { }, () => { });
         Check("Simple's tilt: -90 to 30", gimbal.Target == -90f && gimbal.Text == "Tilt -90°", gimbal.Text);
 

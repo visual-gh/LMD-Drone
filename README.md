@@ -33,7 +33,7 @@ The drone is only available when the bike is stopped on the ground, and during a
 | Y (X in a break) | X | Launch |
 | B | Backspace | Back to the bike |
 | X | Tab | Switch between Simple and Advanced |
-| D-pad ↑ ↓ | R / F | Camera tilt: tap for a step, hold to sweep. It's the mode's setting, saved: the next flight starts there |
+| D-pad ↑ ↓ | R / F | Camera tilt: tap for a 5° step, hold to keep stepping. It's the mode's setting, saved: the next flight starts there |
 | Select | Delete | Camera tilt to its default; again, and yours is back |
 
 | Simple | Normal | Alternate | Keyboard |
