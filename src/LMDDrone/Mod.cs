@@ -10,7 +10,7 @@ namespace LMDDrone;
 
 public class Mod : MelonMod
 {
-    public const string Version = "1.0.1";
+    public const string Version = "1.1.0";
 
     internal static MelonLogger.Instance Log { get; private set; }
 
