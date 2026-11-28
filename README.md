@@ -36,7 +36,7 @@ The drone is only available when the bike is stopped on the ground, and during a
 | B | Backspace | Back to the bike |
 | X | Tab | Switch between Simple and Advanced |
 | D-pad ↑ ↓ | R / F | Camera tilt: tap for a 5° step, hold to keep stepping. It's the mode's setting, saved: the next flight starts there |
-| Select | Delete | Camera tilt to its default; again, and yours is back |
+| Select | Delete | Camera tilt to its default, and again to get yours back |
 
 | Simple | Normal | Alternate | Keyboard |
 |:---|:---|:---|:---|
@@ -122,7 +122,7 @@ Settings are in `UserData\LMDDrone.cfg`, where each one is explained. F11 reload
 
 ## Building
 
-You need the game with MelonLoader (started once) and a .NET SDK 6 or newer. `.\build.ps1` builds the mod and puts `LMDDrone.dll` in `dist\`; `-Install` also copies it into the game's `Mods` folder.
+You need the game with MelonLoader (started once) and a .NET SDK 6 or newer. `.\build.ps1` builds the mod and puts `LMDDrone.dll` in `dist\`. Add `-Install` to copy it into the game's `Mods` folder too.
 
 <br>
 
