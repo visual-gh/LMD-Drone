@@ -1,3 +1,4 @@
+#if DEBUG
 using System.Text;
 using LMDDrone.Audio;
 using LMDDrone.Controls;
@@ -215,3 +216,4 @@ internal static class SelfCheck
         return passed + " passed\n" + b;
     }
 }
+#endif
