@@ -120,6 +120,15 @@ Settings are in `UserData\LMDDrone.cfg`, where each one is explained. F11 reload
 
 <br>
 
+## For mod authors
+
+`LMDDrone.Mod` has three static properties other mods can read, by reference or reflection:
+
+- `Flying`: the drone is out, from launch until it's back on the bike.
+- `Position` and `Rotation`: where the drone is in the world while it's out.
+
+<br>
+
 ## Building
 
 You need the game with MelonLoader (started once) and a .NET SDK 6 or newer. `.\build.ps1` builds the mod and puts `LMDDrone.dll` in `dist\`. Add `-Install` to copy it into the game's `Mods` folder too.
