@@ -16,6 +16,14 @@ public class Mod : MelonMod
 
     internal static Flyer Flyer { get; private set; }
 
+    /// <summary>For other mods: the drone is out, from launch until it's back on the bike.</summary>
+    public static bool Flying => Flyer != null && Flyer.Phase != Phase.Grounded;
+
+    /// <summary>The drone's place in the world while <see cref="Flying"/>.</summary>
+    public static Vector3 Position => Flyer?.DronePosition ?? Vector3.zero;
+
+    public static Quaternion Rotation => Flyer?.DroneRotation ?? Quaternion.identity;
+
     public override void OnInitializeMelon()
     {
         Log = LoggerInstance;

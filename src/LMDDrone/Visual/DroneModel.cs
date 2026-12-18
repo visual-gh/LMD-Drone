@@ -71,8 +71,14 @@ internal sealed class DroneModel
         }
     }
 
+    public Vector3 Position { get; private set; }
+
+    public Quaternion Rotation { get; private set; } = Quaternion.identity;
+
     public void Place(Vector3 position, Quaternion rotation, float scale)
     {
+        Position = position;
+        Rotation = rotation;
         _root.transform.SetPositionAndRotation(position, rotation);
         _root.transform.localScale = Vector3.one * scale;
     }

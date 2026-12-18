@@ -79,6 +79,11 @@ internal sealed partial class Flyer
     public Quaternion View => _view;
     public FlightMode Mode => Config.FlightMode;
 
+    /// <summary>Where the drone is drawn, which isn't always the camera: on board, the camera sits ahead of the frame.</summary>
+    public Vector3 DronePosition => _model.Position;
+
+    public Quaternion DroneRotation => _model.Rotation;
+
     /// <summary>How far into the signal limit it is, 0..1.</summary>
     public float Static { get; private set; }
 
